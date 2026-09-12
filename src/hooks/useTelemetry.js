@@ -1,48 +1,37 @@
 import { useState, useEffect, useRef } from 'react';
 
-// Default initial telemetry state
 const initialTelemetry = {
-  // Navigation & GPS
-  latitude: 28.6139, // New Delhi default coords (matching CTTPL region)
+  latitude: 28.6139,
   longitude: 77.2090,
-  altitude: 145.2, // meters
-  relativeAlt: 120.5, // meters above home
-  groundSpeed: 18.4, // m/s
-  airSpeed: 19.1, // m/s
-  climbRate: 0.8, // m/s
-  heading: 42, // degrees
-
-  // Attitude (Orientation)
-  pitch: 3.2, // degrees
-  roll: -1.8, // degrees
-  yaw: 42.0, // degrees
-
-  // Power & Battery
+  altitude: 145.2,
+  relativeAlt: 120.5,
+  groundSpeed: 18.4,
+  airSpeed: 19.1,
+  climbRate: 0.8,
+  heading: 42,
+  pitch: 3.2,
+  roll: -1.8,
+  yaw: 42.0,
   batteryPct: 84,
-  batteryVoltage: 22.8, // 6S LiPo
-  batteryCurrent: 14.5, // Amps
+  batteryVoltage: 22.8,
+  batteryCurrent: 14.5,
   cellVoltage: 3.80,
-
-  // Connectivity & Link
-  rssi: 94, // %
+  rssi: 94,
   satellites: 18,
   hdop: 0.8,
-  linkQuality: 98, // %
-  mode: 'GUIDED', // MANUAL, GUIDED, AUTO, RTL (Return to Launch), LOITER
+  linkQuality: 98,
+  mode: 'GUIDED',
   isArmed: true,
-
-  // Hardware Status
   motorStatus: [100, 98, 99, 100],
-  temperature: 38.5, // C
-
-  // Flight Stats
-  flightTime: 425, // seconds
-  distanceFromHome: 340, // meters
+  temperature: 38.5,
+  flightTime: 425,
+  distanceFromHome: 340,
 };
 
 export function useTelemetry() {
   const [telemetry, setTelemetry] = useState(initialTelemetry);
   const [isSimulating, setIsSimulating] = useState(true);
+  const [wsConnected, setWsConnected] = useState(false);
   const [waypoints, setWaypoints] = useState([
     { id: 1, lat: 28.6139, lng: 77.2090, alt: 100, label: 'TAKEOFF / HOME' },
     { id: 2, lat: 28.6185, lng: 77.2140, alt: 130, label: 'WAYPOINT 1 (Recon)' },
@@ -56,22 +45,55 @@ export function useTelemetry() {
     { id: 3, type: 'SUCCESS', time: '22:15:30', message: 'RTK GPS Fix acquired (18 satellites).' }
   ]);
   const [flightHistory, setFlightHistory] = useState([]);
+  const wsRef = useRef(null);
 
-  // Telemetry loop
+  // Attempt Node.js WebSocket connection
+  useEffect(() => {
+    try {
+      const socket = new WebSocket('ws://localhost:5000');
+      wsRef.current = socket;
+
+      socket.onopen = () => {
+        setWsConnected(true);
+        addAlert('SUCCESS', 'Connected to Node.js / Express WebSocket Backend (Port 5000)');
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.telemetry) {
+            setTelemetry((prev) => ({ ...prev, ...data.telemetry }));
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      };
+
+      socket.onerror = () => {
+        setWsConnected(false);
+      };
+
+      socket.onclose = () => {
+        setWsConnected(false);
+      };
+
+      return () => socket.close();
+    } catch (e) {
+      setWsConnected(false);
+    }
+  }, []);
+
+  // Simulation loop fallback if WS is offline or enabled
   useEffect(() => {
     if (!isSimulating) return;
 
     const interval = setInterval(() => {
       setTelemetry((prev) => {
-        // Target active waypoint navigation logic
         const targetWp = waypoints[activeWaypointIdx] || waypoints[0];
-        
-        // Calculate bearing towards target waypoint
         const dLat = targetWp.lat - prev.latitude;
         const dLng = targetWp.lng - prev.longitude;
         const dist = Math.sqrt(dLat * dLat + dLng * dLng);
 
-        // Move slightly towards target
         const step = 0.00008 * (prev.groundSpeed / 18);
         let newLat = prev.latitude;
         let newLng = prev.longitude;
@@ -80,29 +102,20 @@ export function useTelemetry() {
           newLat += (dLat / dist) * step;
           newLng += (dLng / dist) * step;
         } else {
-          // Reached waypoint, move to next
           setActiveWaypointIdx((idx) => (idx + 1) % waypoints.length);
         }
 
-        // Slight realistic oscillation in pitch, roll, speed
         const newPitch = Math.sin(Date.now() / 800) * 4.5 + (dist > 0.0001 ? 2.0 : 0);
         const newRoll = Math.cos(Date.now() / 600) * 3.5;
         const targetHeading = (Math.atan2(dLng, dLat) * (180 / Math.PI) + 360) % 360;
 
-        // Battery slowly depleting
         const newBattery = Math.max(1, prev.batteryPct - 0.01);
         const newFlightTime = prev.flightTime + 1;
 
-        // Push trajectory history
         setFlightHistory((hist) => {
           const updated = [...hist, [newLat, newLng]];
-          return updated.slice(-120); // Keep last 120 points
+          return updated.slice(-120);
         });
-
-        // Trigger realistic alert if battery crosses threshold
-        if (Math.floor(newBattery) === 20 && Math.floor(prev.batteryPct) === 21) {
-          addAlert('WARNING', 'Battery Level dropped below 20%. Consider RTL.');
-        }
 
         return {
           ...prev,
@@ -119,7 +132,7 @@ export function useTelemetry() {
           flightTime: newFlightTime,
         };
       });
-    }, 200); // 5 updates per second
+    }, 200);
 
     return () => clearInterval(interval);
   }, [isSimulating, activeWaypointIdx, waypoints]);
@@ -128,7 +141,7 @@ export function useTelemetry() {
     const timeStr = new Date().toLocaleTimeString('en-US', { hour12: false });
     setAlerts((prev) => [
       { id: Date.now(), type, time: timeStr, message },
-      ...prev.slice(0, 49) // Keep 50 logs max
+      ...prev.slice(0, 49)
     ]);
   };
 
@@ -156,6 +169,7 @@ export function useTelemetry() {
     setTelemetry,
     isSimulating,
     setIsSimulating,
+    wsConnected,
     waypoints,
     setWaypoints,
     activeWaypointIdx,
