@@ -31,7 +31,8 @@ const initialTelemetry = {
 export function useTelemetry() {
   const [telemetry, setTelemetry] = useState(initialTelemetry);
   const [isSimulating, setIsSimulating] = useState(true);
-  const [wsConnected, setWsConnected] = useState(false);
+  const [manualControl, setManualControl] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [waypoints, setWaypoints] = useState([
     { id: 1, lat: 28.6139, lng: 77.2090, alt: 100, label: 'TAKEOFF / HOME' },
     { id: 2, lat: 28.6185, lng: 77.2140, alt: 130, label: 'WAYPOINT 1 (Recon)' },
@@ -45,47 +46,70 @@ export function useTelemetry() {
     { id: 3, type: 'SUCCESS', time: '22:15:30', message: 'RTK GPS Fix acquired (18 satellites).' }
   ]);
   const [flightHistory, setFlightHistory] = useState([]);
-  const wsRef = useRef(null);
 
-  // Attempt Node.js WebSocket connection
-  useEffect(() => {
+  // Voice Alert Synthesizer
+  const speakAlert = (text) => {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
     try {
-      const socket = new WebSocket('ws://localhost:5000');
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        setWsConnected(true);
-        addAlert('SUCCESS', 'Connected to Node.js / Express WebSocket Backend (Port 5000)');
-      };
-
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.telemetry) {
-            setTelemetry((prev) => ({ ...prev, ...data.telemetry }));
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      };
-
-      socket.onerror = () => {
-        setWsConnected(false);
-      };
-
-      socket.onclose = () => {
-        setWsConnected(false);
-      };
-
-      return () => socket.close();
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.1;
+      utterance.pitch = 0.9;
+      window.speechSynthesis.speak(utterance);
     } catch (e) {
-      setWsConnected(false);
+      console.error(e);
     }
-  }, []);
+  };
 
-  // Simulation loop fallback if WS is offline or enabled
+  // Keyboard Manual Flight Controls (W/A/S/D / Arrows)
   useEffect(() => {
-    if (!isSimulating) return;
+    if (!manualControl) return;
+
+    const handleKeyDown = (e) => {
+      const step = 0.00015;
+      setTelemetry((prev) => {
+        let nLat = prev.latitude;
+        let nLng = prev.longitude;
+        let nAlt = prev.altitude;
+        let nPitch = prev.pitch;
+        let nRoll = prev.roll;
+        let nHdg = prev.heading;
+
+        if (e.key === 'w' || e.key === 'W') { nLat += step; nPitch = 6.0; }
+        if (e.key === 's' || e.key === 'S') { nLat -= step; nPitch = -6.0; }
+        if (e.key === 'a' || e.key === 'A') { nLng -= step; nRoll = -8.0; nHdg = (nHdg - 5 + 360) % 360; }
+        if (e.key === 'd' || e.key === 'D') { nLng += step; nRoll = 8.0; nHdg = (nHdg + 5) % 360; }
+        if (e.key === 'ArrowUp') { nAlt += 2; }
+        if (e.key === 'ArrowDown') { nAlt = Math.max(5, nAlt - 2); }
+
+        return {
+          ...prev,
+          latitude: nLat,
+          longitude: nLng,
+          altitude: nAlt,
+          pitch: nPitch,
+          roll: nRoll,
+          heading: nHdg,
+          mode: 'MANUAL'
+        };
+      });
+    };
+
+    const handleKeyUp = () => {
+      setTelemetry((prev) => ({ ...prev, pitch: 1.0, roll: 0.0 }));
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [manualControl]);
+
+  // Main simulation loop
+  useEffect(() => {
+    if (!isSimulating || manualControl) return;
 
     const interval = setInterval(() => {
       setTelemetry((prev) => {
@@ -135,7 +159,7 @@ export function useTelemetry() {
     }, 200);
 
     return () => clearInterval(interval);
-  }, [isSimulating, activeWaypointIdx, waypoints]);
+  }, [isSimulating, manualControl, activeWaypointIdx, waypoints]);
 
   const addAlert = (type, message) => {
     const timeStr = new Date().toLocaleTimeString('en-US', { hour12: false });
@@ -143,6 +167,7 @@ export function useTelemetry() {
       { id: Date.now(), type, time: timeStr, message },
       ...prev.slice(0, 49)
     ]);
+    speakAlert(message);
   };
 
   const changeMode = (newMode) => {
@@ -153,7 +178,7 @@ export function useTelemetry() {
   const toggleArm = () => {
     setTelemetry((prev) => {
       const nextArmed = !prev.isArmed;
-      addAlert(nextArmed ? 'WARNING' : 'INFO', nextArmed ? 'UAV Motors ARMED!' : 'UAV Motors DISARMED');
+      addAlert(nextArmed ? 'WARNING' : 'INFO', nextArmed ? 'UAV Motors Armed' : 'UAV Motors Disarmed');
       return { ...prev, isArmed: nextArmed };
     });
   };
@@ -161,7 +186,7 @@ export function useTelemetry() {
   const triggerRTL = () => {
     setTelemetry((prev) => ({ ...prev, mode: 'RTL' }));
     setActiveWaypointIdx(0);
-    addAlert('CRITICAL', 'Emergency RETURN-TO-LAUNCH (RTL) Triggered!');
+    addAlert('CRITICAL', 'Emergency Return To Launch Initiated');
   };
 
   return {
@@ -169,7 +194,10 @@ export function useTelemetry() {
     setTelemetry,
     isSimulating,
     setIsSimulating,
-    wsConnected,
+    manualControl,
+    setManualControl,
+    voiceEnabled,
+    setVoiceEnabled,
     waypoints,
     setWaypoints,
     activeWaypointIdx,

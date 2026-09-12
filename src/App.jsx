@@ -9,12 +9,17 @@ import CameraFeed from './components/CameraFeed';
 import AlertLogs from './components/AlertLogs';
 import TelemetryCharts from './components/TelemetryCharts';
 import Footer from './components/Footer';
+import { Gamepad2, Info } from 'lucide-react';
 
 export default function App() {
   const {
     telemetry,
     isSimulating,
     setIsSimulating,
+    manualControl,
+    setManualControl,
+    voiceEnabled,
+    setVoiceEnabled,
     waypoints,
     setWaypoints,
     activeWaypointIdx,
@@ -46,10 +51,43 @@ export default function App() {
         telemetry={telemetry}
         isSimulating={isSimulating}
         setIsSimulating={setIsSimulating}
+        manualControl={manualControl}
+        setManualControl={setManualControl}
+        voiceEnabled={voiceEnabled}
+        setVoiceEnabled={setVoiceEnabled}
         toggleArm={toggleArm}
         triggerRTL={triggerRTL}
         changeMode={changeMode}
       />
+
+      {/* Manual WASD Keyboard Control Active Banner */}
+      {manualControl && (
+        <div style={{
+          background: 'rgba(255, 183, 0, 0.15)',
+          border: '1px solid var(--accent-yellow)',
+          color: 'var(--accent-yellow)',
+          padding: '8px 16px',
+          borderRadius: '8px',
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: '0.82rem',
+          fontFamily: 'var(--font-mono)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Gamepad2 size={18} />
+            <span><strong>MANUAL PILOT CONTROL ACTIVE:</strong> Use <strong>W/S</strong> (Forward/Backward), <strong>A/D</strong> (Steer Left/Right), <strong>Up/Down Arrows</strong> (Altitude).</span>
+          </div>
+          <button 
+            onClick={() => setManualControl(false)}
+            className="btn-tactical"
+            style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+          >
+            DISABLE MANUAL
+          </button>
+        </div>
+      )}
 
       {/* Main Tactical Grid */}
       <main style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>

@@ -1,24 +1,26 @@
 import React from 'react';
 import { 
   ShieldAlert, 
-  Radio, 
   Wifi, 
-  BatteryCharging, 
   Play, 
   Pause, 
-  Navigation, 
   Power, 
-  AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  Gamepad2,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 
 export default function Navbar({ 
   telemetry, 
   isSimulating, 
   setIsSimulating, 
+  manualControl,
+  setManualControl,
+  voiceEnabled,
+  setVoiceEnabled,
   toggleArm, 
   triggerRTL, 
-  changeMode 
 }) {
   const formatTime = (totalSeconds) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -67,7 +69,7 @@ export default function Navbar({
         {/* Flight Mode */}
         <div>
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', display: 'block' }}>MODE</span>
-          <span className={`badge ${telemetry.mode === 'RTL' ? 'badge-red' : 'badge-green'}`}>
+          <span className={`badge ${telemetry.mode === 'RTL' ? 'badge-red' : telemetry.mode === 'MANUAL' ? 'badge-yellow' : 'badge-green'}`}>
             {telemetry.mode}
           </span>
         </div>
@@ -91,10 +93,29 @@ export default function Navbar({
 
       {/* Action Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Voice Synthesizer Toggle */}
+        <button 
+          onClick={() => setVoiceEnabled(!voiceEnabled)}
+          className={`btn-tactical ${voiceEnabled ? '' : 'btn-warning'}`}
+          title={voiceEnabled ? "Mute Voice Alerts" : "Enable Voice Alerts"}
+        >
+          {voiceEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          {voiceEnabled ? 'VOICE ON' : 'MUTED'}
+        </button>
+
+        {/* Manual WASD Flight Control Toggle */}
+        <button 
+          onClick={() => setManualControl(!manualControl)}
+          className={`btn-tactical ${manualControl ? 'btn-warning pulse-cyan' : ''}`}
+          title="Control drone position using WASD & Arrow Keys"
+        >
+          <Gamepad2 size={14} />
+          {manualControl ? 'WASD MANUAL ON' : 'WASD CONTROL'}
+        </button>
+
         <button 
           onClick={() => setIsSimulating(!isSimulating)}
           className="btn-tactical"
-          title={isSimulating ? "Pause Simulation Stream" : "Resume Simulation Stream"}
         >
           {isSimulating ? <Pause size={14} /> : <Play size={14} />}
           {isSimulating ? 'PAUSE' : 'PLAY'}
