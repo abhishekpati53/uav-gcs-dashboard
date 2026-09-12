@@ -46,6 +46,18 @@ let alerts = [
   { id: 2, type: 'SUCCESS', time: new Date().toLocaleTimeString(), message: 'MAVLink packet ingestion pipeline initialized.' }
 ];
 
+// Root Landing Route
+app.get('/', (req, res) => {
+  res.send(`
+    <div style="font-family: sans-serif; padding: 40px; background: #060913; color: #00f0ff; min-height: 100vh;">
+      <h2>🛰️ AeroDefense GCS Backend Server (Port 5000)</h2>
+      <p style="color: #fff;">The WebSocket & REST API backend server is running successfully!</p>
+      <p>To view the visual Ground Control Dashboard UI, open:</p>
+      <a href="http://localhost:5173" style="font-size: 1.2rem; color: #00ff66; font-weight: bold;">👉 http://localhost:5173</a>
+    </div>
+  `);
+});
+
 // HTTP REST Endpoints
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ONLINE', service: 'AeroDefense Telemetry Server', port: PORT });
@@ -94,7 +106,6 @@ function broadcast(data) {
 
 // 10 Hz Telemetry Generator Loop
 setInterval(() => {
-  // Oscillate pitch and roll
   telemetryState.pitch = parseFloat((Math.sin(Date.now() / 800) * 4.2).toFixed(1));
   telemetryState.roll = parseFloat((Math.cos(Date.now() / 600) * 3.1).toFixed(1));
   telemetryState.batteryPct = Math.max(1, parseFloat((telemetryState.batteryPct - 0.005).toFixed(2)));
