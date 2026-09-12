@@ -16,7 +16,7 @@ Copy and paste these bullet points into your Resume under **Projects**:
 - **Built Operator Ground Control Console:** Engineered a tactical, operator-facing web application for live UAV telemetry visualization and mission planning using React and Leaflet GIS.
 - **Designed 60 FPS Primary Flight Display (PFD):** Developed an HTML5 Canvas-based artificial horizon rendering real-time pitch ladder, roll index, altitude ladder, airspeed tape, and compass heading.
 - **Interactive GIS & Waypoint Planner:** Created an interactive flight planner supporting click-to-add waypoints, custom altitude assignments, geofence radius visualizers, and MAVLink-style JSON mission exports.
-- **Real-Time Telemetry & Target Tracking HUD:** Built a 50 Hz telemetry ingestion engine for battery health, RSSI link quality, and RTK GPS fixes paired with a FLIR thermal video feed featuring AI target lock boxes.
+- **Real-Time Telemetry & Target Tracking HUD:** Built a 10 Hz telemetry ingestion engine for battery health, RSSI link quality, and RTK GPS fixes paired with a FLIR thermal video feed featuring AI target lock boxes.
 - **Tactical Alert System:** Implemented a real-time event log with severity filtering (`CRITICAL`, `WARNING`, `INFO`) for automated geofence breach and battery warnings.
 
 ---

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 const initialTelemetry = {
   latitude: 28.6139,
   longitude: 77.2090,
+  mgrs: '43RNK 2090 6139',
   altitude: 145.2,
   relativeAlt: 120.5,
   groundSpeed: 18.4,
@@ -26,6 +27,16 @@ const initialTelemetry = {
   temperature: 38.5,
   flightTime: 425,
   distanceFromHome: 340,
+
+  // Military Defense Specs
+  defcon: 'DEFCON 2 - ELEVATED',
+  iffStatus: 'FRIENDLY (SQUADRON 14)',
+  datalink: 'MIL-STD-188 SECURE',
+  counterDroneRadar: {
+    status: 'ACTIVE SWEEP',
+    contactsDetected: 2,
+    rfJammerStatus: 'STANDBY / READY'
+  }
 };
 
 export function useTelemetry() {
@@ -33,18 +44,27 @@ export function useTelemetry() {
   const [isSimulating, setIsSimulating] = useState(true);
   const [manualControl, setManualControl] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [radarSweepAngle, setRadarSweepAngle] = useState(0);
+
   const [waypoints, setWaypoints] = useState([
-    { id: 1, lat: 28.6139, lng: 77.2090, alt: 100, label: 'TAKEOFF / HOME' },
-    { id: 2, lat: 28.6185, lng: 77.2140, alt: 130, label: 'WAYPOINT 1 (Recon)' },
-    { id: 3, lat: 28.6220, lng: 77.2110, alt: 150, label: 'WAYPOINT 2 (Patrol)' },
-    { id: 4, lat: 28.6190, lng: 77.2030, alt: 140, label: 'WAYPOINT 3 (Surveillance)' }
+    { id: 1, lat: 28.6139, lng: 77.2090, alt: 100, label: 'TAKEOFF / BASE HQ' },
+    { id: 2, lat: 28.6185, lng: 77.2140, alt: 130, label: 'SECTOR ALPHA (BORDER)' },
+    { id: 3, lat: 28.6220, lng: 77.2110, alt: 150, label: 'SECTOR BRAVO (RECON)' },
+    { id: 4, lat: 28.6190, lng: 77.2030, alt: 140, label: 'SECTOR CHARLIE (PERIMETER)' }
   ]);
+
+  const [threatContacts, setThreatContacts] = useState([
+    { id: 'T-101', type: 'UNIDENTIFIED UAV', lat: 28.6240, lng: 77.2150, range: '1.2 km', iff: 'HOSTILE' },
+    { id: 'T-102', type: 'MICRO-DRONE SWARM', lat: 28.6100, lng: 77.2210, range: '2.4 km', iff: 'UNKNOWN' }
+  ]);
+
   const [activeWaypointIdx, setActiveWaypointIdx] = useState(1);
   const [alerts, setAlerts] = useState([
-    { id: 1, type: 'INFO', time: '22:15:02', message: 'MAVLink telemetry link established (50 Hz).' },
-    { id: 2, type: 'INFO', time: '22:15:10', message: 'UAV Quad-Rotor Armed in GUIDED mode.' },
-    { id: 3, type: 'SUCCESS', time: '22:15:30', message: 'RTK GPS Fix acquired (18 satellites).' }
+    { id: 1, type: 'CRITICAL', time: '23:45:00 ZULU', message: 'COUNTER-DRONE RADAR: Unidentified UAV threat detected in Sector Alpha (Range 1.2km).' },
+    { id: 2, type: 'SUCCESS', time: '23:45:10 ZULU', message: 'MIL-STD-188 Encrypted Datalink Handshake Verified.' },
+    { id: 3, type: 'INFO', time: '23:45:20 ZULU', message: 'UAV Quad-Rotor #AF-9042 Armed & Ready for Tactical Recon.' }
   ]);
+
   const [flightHistory, setFlightHistory] = useState([]);
 
   // Voice Alert Synthesizer
@@ -54,14 +74,22 @@ export function useTelemetry() {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 1.1;
-      utterance.pitch = 0.9;
+      utterance.pitch = 0.85; // Slightly deeper military voice
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       console.error(e);
     }
   };
 
-  // Keyboard Manual Flight Controls (W/A/S/D / Arrows)
+  // Radar sweep angle loop
+  useEffect(() => {
+    const radarInt = setInterval(() => {
+      setRadarSweepAngle((prev) => (prev + 6) % 360);
+    }, 50);
+    return () => clearInterval(radarInt);
+  }, []);
+
+  // Keyboard Flight Controls
   useEffect(() => {
     if (!manualControl) return;
 
@@ -90,7 +118,7 @@ export function useTelemetry() {
           pitch: nPitch,
           roll: nRoll,
           heading: nHdg,
-          mode: 'MANUAL'
+          mode: 'MANUAL TACTICAL'
         };
       });
     };
@@ -156,13 +184,13 @@ export function useTelemetry() {
           flightTime: newFlightTime,
         };
       });
-    }, 200);
+    }, 100);
 
     return () => clearInterval(interval);
   }, [isSimulating, manualControl, activeWaypointIdx, waypoints]);
 
   const addAlert = (type, message) => {
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour12: false });
+    const timeStr = new Date().toISOString().substring(11, 19) + ' ZULU';
     setAlerts((prev) => [
       { id: Date.now(), type, time: timeStr, message },
       ...prev.slice(0, 49)
@@ -178,15 +206,19 @@ export function useTelemetry() {
   const toggleArm = () => {
     setTelemetry((prev) => {
       const nextArmed = !prev.isArmed;
-      addAlert(nextArmed ? 'WARNING' : 'INFO', nextArmed ? 'UAV Motors Armed' : 'UAV Motors Disarmed');
+      addAlert(nextArmed ? 'WARNING' : 'INFO', nextArmed ? 'UAV Weapons System & Motors ARMED' : 'UAV Weapons System & Motors DISARMED');
       return { ...prev, isArmed: nextArmed };
     });
   };
 
   const triggerRTL = () => {
-    setTelemetry((prev) => ({ ...prev, mode: 'RTL' }));
+    setTelemetry((prev) => ({ ...prev, mode: 'RTL (EMERGENCY)' }));
     setActiveWaypointIdx(0);
-    addAlert('CRITICAL', 'Emergency Return To Launch Initiated');
+    addAlert('CRITICAL', 'EMERGENCY PROTOCOL: Return To Base HQ Initiated');
+  };
+
+  const triggerJammer = () => {
+    addAlert('CRITICAL', 'COUNTER-DRONE JAMMER ACTIVATED: RF 2.4GHz / 5.8GHz Disrupted!');
   };
 
   return {
@@ -198,6 +230,8 @@ export function useTelemetry() {
     setManualControl,
     voiceEnabled,
     setVoiceEnabled,
+    radarSweepAngle,
+    threatContacts,
     waypoints,
     setWaypoints,
     activeWaypointIdx,
@@ -207,5 +241,6 @@ export function useTelemetry() {
     changeMode,
     toggleArm,
     triggerRTL,
+    triggerJammer
   };
 }

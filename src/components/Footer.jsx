@@ -8,7 +8,7 @@ export default function Footer() {
         <span style={{ color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: '4px' }}>
           <ShieldCheck size={14} /> CTTPL DEFENSE PROTOCOL READY
         </span>
-        <span>STREAM: 50.2 Hz</span>
+        <span>STREAM: 10.0 Hz</span>
         <span>LATENCY: 12ms</span>
       </div>
 

@@ -112,7 +112,7 @@ setInterval(() => {
   telemetryState.flightTime += 1;
 
   broadcast({ type: 'TELEMETRY_PACKET', telemetry: telemetryState });
-}, 200);
+}, 100);
 
 wss.on('connection', (ws) => {
   console.log('Client connected to UAV WebSocket telemetry stream');

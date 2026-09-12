@@ -8,8 +8,9 @@ import MissionPlanner from './components/MissionPlanner';
 import CameraFeed from './components/CameraFeed';
 import AlertLogs from './components/AlertLogs';
 import TelemetryCharts from './components/TelemetryCharts';
+import CounterDroneRadar from './components/CounterDroneRadar';
 import Footer from './components/Footer';
-import { Gamepad2, Info } from 'lucide-react';
+import { Gamepad2, ShieldAlert } from 'lucide-react';
 
 export default function App() {
   const {
@@ -20,6 +21,8 @@ export default function App() {
     setManualControl,
     voiceEnabled,
     setVoiceEnabled,
+    radarSweepAngle,
+    threatContacts,
     waypoints,
     setWaypoints,
     activeWaypointIdx,
@@ -27,6 +30,7 @@ export default function App() {
     flightHistory,
     toggleArm,
     triggerRTL,
+    triggerJammer,
     changeMode,
   } = useTelemetry();
 
@@ -125,8 +129,14 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bottom Section: Mission Planner (Left) + Event Logs & Charts (Right) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', minHeight: '260px' }}>
+        {/* Bottom Section: Counter-Drone Radar + Mission Planner + Event Logs */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px', minHeight: '260px' }}>
+          <CounterDroneRadar 
+            radarSweepAngle={radarSweepAngle}
+            threatContacts={threatContacts}
+            triggerJammer={triggerJammer}
+          />
+
           <MissionPlanner 
             waypoints={waypoints}
             setWaypoints={setWaypoints}
