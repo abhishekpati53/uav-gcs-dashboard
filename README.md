@@ -42,13 +42,3 @@ npm install
 node server.js
 ```
 *(The React frontend automatically connects to the WebSocket backend on `ws://localhost:5000` when running, with automatic client-side fallback if offline).*
-
----
-
-## 📑 Resume Bullet Points (For CTTPL Application)
-
-> **Full-Stack AeroDefense GCS — UAV Ground Control & Telemetry System**
-> * Developed a full-stack tactical Ground Control Station using React, Node.js, WebSockets, HTML5 Canvas, and Leaflet GIS.
-> * Built a Node.js Express & WebSocket backend streaming 10 Hz MAVLink telemetry packets (battery health, RTK GPS fixes, RSSI signal) to frontend operators.
-> * Implemented a 60 FPS Canvas Primary Flight Display (PFD) calculating real-time pitch ladder, roll angle index, altitude/airspeed ladders, and compass heading.
-> * Designed an interactive GIS mission planner supporting custom waypoints, geofence safety perimeters, and JSON mission exports.
